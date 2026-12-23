@@ -31,7 +31,8 @@
   },
   "cpu": {
     "format": " {usage}%   {frequency}GHz {temperature}",
-    "on-click": "footclient btop"
+    "on-click": "footclient btop",
+    "interval": 1
   },
   "memory": {
     "format": " {used}GiB  󰾵 {swapUsed}GiB",

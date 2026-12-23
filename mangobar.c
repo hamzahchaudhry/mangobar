@@ -309,8 +309,8 @@ static void format_int(const char *fmt, int value, const char *icon, char *out,
 
 static void format_cpu(const char *fmt, int usage, double load, double frequency, int temp, char *out, size_t outsz) {
   char usagestr[16];
-  char loadstr[16];
-  char frequencystr[16];
+  char loadstr[32];
+  char frequencystr[32];
   char tempstr[16];
   snprintf(usagestr, sizeof(usagestr), "%d", usage);
   snprintf(loadstr, sizeof(loadstr), "%.2f", load);
@@ -323,6 +323,21 @@ static void format_cpu(const char *fmt, int usage, double load, double frequency
                          {"{temperature}", tempstr}};
   format_expand(fmt, args, LENGTH(args), out, outsz);
 }
+
+static void format_memory(const char *fmt, int mem_pct, double mem_used, double swap_used, char *out, size_t outsz) {
+  char mempctstr[16];
+  char memusedstr[32];
+  char swapusedstr[32];
+  snprintf(mempctstr, sizeof(mempctstr), "%d", mem_pct);
+  snprintf(memusedstr, sizeof(memusedstr), "%.2f", mem_used);
+  snprintf(swapusedstr, sizeof(swapusedstr), "%.2f", swap_used);
+  const FmtArg args[] = {{"{}", mempctstr},
+                         {"{mem_pct}", mempctstr},
+                         {"{used}", memusedstr},
+                         {"{swapUsed}", swapusedstr}};
+  format_expand(fmt, args, LENGTH(args), out, outsz);
+}
+
 
 // Battery format: {percent}, {icon}, {status} and {ac} (plug icon)
 static void format_battery(const char *fmt, int percent, double power, const char *status,
@@ -1302,19 +1317,16 @@ static int append_module_entries(Bar *bar, int id, ModuleEntry *ents, int max,
     break;
   case M_MEM:
     dst = texts[(*text_n)++];
-    format_int(module_fmt("mem", g_cfg.mem_format, bar), bar->mem_pct, "", dst,
-               256);
-    char memusedstr[32];
-    char swapusedstr[32];
-    snprintf(memusedstr, sizeof(memusedstr), "%.2f", bar->mem_used);
-    snprintf(swapusedstr, sizeof(swapusedstr), "%.2f", bar->swap_used);
-    dst = texts[(*text_n)++];
-    format_value_full(module_fmt("mem", g_cfg.mem_format, bar), memusedstr,
-               swapusedstr, "", dst, 256);
-    ents[n++] = (ModuleEntry){.text = dst, .st = &g_rt->st_mem, .module = "mem",
-                              .tag = -1};
-    ensure_numeric_min_width(&g_rt->st_mem, module_fmt("mem", g_cfg.mem_format, bar),
-                             "");
+    format_memory(
+        module_fmt("mem", g_cfg.mem_format, bar),
+        bar->mem_pct,
+        bar->mem_used,
+        bar->swap_used,
+        dst,
+        256
+    );
+    ents[n++] = (ModuleEntry){.text = dst, .st = &g_rt->st_mem, .module = "mem", .tag = -1};
+    ensure_numeric_min_width(&g_rt->st_mem, module_fmt("mem", g_cfg.mem_format, bar), "");
     break;
   case M_BRIGHTNESS:
     {
@@ -4878,10 +4890,13 @@ static void update_mem(void) {
     }
     fclose(f);
     int pct = total ? (int)(100 - (avail * 100 / total)) : 0;
+    double mem_used = (double)(total - avail) / (1024 * 1024);
+    double swap_used = (double)(swap_total - swap_free) / (1024 * 1024);
+
     Bar *b;
     wl_list_for_each(b, &bar_list, link) b->mem_pct = pct;
-    wl_list_for_each(b, &bar_list, link) b->mem_used = (double)(total - avail) / (1024 * 1024);
-    wl_list_for_each(b, &bar_list, link) b->swap_used = (double)(swap_total - swap_free) / (1024 * 1024);
+    wl_list_for_each(b, &bar_list, link) b->mem_used = mem_used;
+    wl_list_for_each(b, &bar_list, link) b->swap_used = swap_used;
   }
 }
 
